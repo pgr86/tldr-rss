@@ -276,6 +276,16 @@ describe("HTML Feed Generation", () => {
       expect(html).not.toContain("reader-pane-close-btn");
       expect(html).not.toContain("reader-loading-indicator");
     });
+
+    it("uses J/K for list navigation and ArrowUp/ArrowDown to scroll the open article", () => {
+      const html = renderHtmlFeed("test", posts);
+      expect(html).toContain("function scrollReader(direction, repeat)");
+      expect(html).toContain("if (letter === 'j')");
+      expect(html).toContain("if (letter === 'k')");
+      expect(html).toContain("if (key === 'ArrowDown' || key === 'ArrowUp')");
+      expect(html).not.toContain("letter === 'j' || key === 'ArrowDown'");
+      expect(html).not.toContain("letter === 'k' || key === 'ArrowUp'");
+    });
   });
   describe("reader loading", () => {
     const posts = [

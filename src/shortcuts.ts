@@ -4,6 +4,7 @@
 export type ShortcutId =
   | "next"
   | "prev"
+  | "scroll"
   | "page"
   | "pageUp"
   | "open"
@@ -29,8 +30,9 @@ export const SHORTCUT_GROUPS: { title: string; items: Shortcut[] }[] = [
   {
     title: "Navigation",
     items: [
-      { id: "next", label: "Nächster Artikel", keys: [["J"], ["↓"]] },
-      { id: "prev", label: "Vorheriger Artikel", keys: [["K"], ["↑"]] },
+      { id: "next", label: "Nächster Artikel", keys: [["J"]] },
+      { id: "prev", label: "Vorheriger Artikel", keys: [["K"]] },
+      { id: "scroll", label: "Im Artikel scrollen", keys: [["↑"], ["↓"]] },
       {
         id: "page",
         label: "Artikel weiterscrollen, am Ende nächster",

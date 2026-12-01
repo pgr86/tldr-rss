@@ -8,6 +8,7 @@ import {
 const LABELS = [
   "Nächster Artikel",
   "Vorheriger Artikel",
+  "Im Artikel scrollen",
   "Artikel weiterscrollen, am Ende nächster",
   "Artikel zurückscrollen",
   "Im Reader öffnen",

@@ -2371,6 +2371,17 @@ const renderFeedPage = (
             return true;
         }
 
+        // Scrolls the open article step by step with the Up/Down arrow keys.
+        function scrollReader(direction, repeat) {
+            const win = getReaderWindow();
+            if (!win) return false;
+            if (!readerReady) return true;
+
+            const distance = repeat ? 72 : 120;
+            win.scrollBy({ top: direction * distance, behavior: repeat ? 'auto' : 'smooth' });
+            return true;
+        }
+
         let dialogReturnFocus = null;
         let dialogRestoreFocus = true;
 
@@ -2439,13 +2450,16 @@ const renderFeedPage = (
                 openShortcutDialog();
                 return true;
             }
-            if (letter === 'j' || key === 'ArrowDown') {
+            if (letter === 'j') {
                 selectItem(items[Math.min(index + 1, items.length - 1)]);
                 return true;
             }
-            if (letter === 'k' || key === 'ArrowUp') {
+            if (letter === 'k') {
                 selectItem(items[Math.max(index - 1, 0)]);
                 return true;
+            }
+            if (key === 'ArrowDown' || key === 'ArrowUp') {
+                return scrollReader(key === 'ArrowDown' ? 1 : -1, repeat);
             }
             if (key === 'Enter') {
                 open(selected);
