@@ -1,6 +1,6 @@
 // Service worker: instant launches from cache, offline reading and a fallback page.
 // Bump VERSION whenever the caching strategy or the shell assets change.
-const VERSION = "v4";
+const VERSION = "v5";
 const SHELL_CACHE = `tldr-shell-${VERSION}`;
 const PAGE_CACHE = `tldr-pages-${VERSION}`;
 const READER_CACHE = `tldr-reader-${VERSION}`;

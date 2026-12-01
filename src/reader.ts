@@ -4,6 +4,14 @@ import { JSDOM } from "jsdom";
 
 import { markdownToHtml } from "./markdown";
 import { PWA_BODY_END, renderPwaBodyStart, renderPwaHead } from "./pwa";
+import {
+  READER_FONTS_LINK,
+  READER_TYPOGRAPHY_CSS,
+  READER_TYPOGRAPHY_EARLY_SCRIPT,
+  READER_TYPOGRAPHY_SCRIPT,
+  renderTypographyButton,
+  renderTypographyPopover,
+} from "./readerTypography";
 import { tip } from "./shortcuts";
 import { MAX_ARTICLE_CHARS } from "./summary";
 import { logger } from "./util";
@@ -477,20 +485,10 @@ export const renderReaderHtml = (
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --bg-color: #0b0f19;
-            --card-bg: #111827;
-            --card-hover: #1f2937;
-            --text-primary: #f3f4f6;
-            --text-secondary: #9ca3af;
-            --text-muted: #6b7280;
-            --accent-color: #38bdf8;
-            --accent-glow: rgba(56, 189, 248, 0.15);
-            --border-color: rgba(255, 255, 255, 0.08);
-            --font-family: 'Inter', system-ui, -apple-system, sans-serif;
-        }
+    ${READER_FONTS_LINK}
+    <script>${READER_TYPOGRAPHY_EARLY_SCRIPT}
+    </script>
+    <style>${READER_TYPOGRAPHY_CSS}
 
         * {
             box-sizing: border-box;
@@ -507,6 +505,10 @@ export const renderReaderHtml = (
             min-height: 100dvh;
             display: flex;
             flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+            transition: background-color 0.2s ease, color 0.2s ease;
         }
 
         body.is-swiping-back {
@@ -522,15 +524,15 @@ export const renderReaderHtml = (
             background: var(--bg-color);
         }
         ::-webkit-scrollbar-thumb {
-            background: #27272a;
+            background: var(--scrollbar-thumb);
             border-radius: 3px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #3f3f46;
+            background: var(--scrollbar-thumb-hover);
         }
 
         header {
-            background: rgba(17, 24, 39, 0.85);
+            background: var(--header-bg);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
             border-bottom: 1px solid var(--border-color);
@@ -543,6 +545,7 @@ export const renderReaderHtml = (
             justify-content: space-between;
             gap: 12px;
             view-transition-name: app-header;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
         }
 
         .header-title {
@@ -573,7 +576,7 @@ export const renderReaderHtml = (
             width: 100%;
             transform-origin: left;
             transform: scaleX(0);
-            background: linear-gradient(90deg, #38bdf8, #7dd3fc);
+            background: linear-gradient(90deg, var(--accent-color), var(--accent-hover));
         }
 
         .btn:active {
@@ -596,7 +599,7 @@ export const renderReaderHtml = (
             font-weight: 500;
             padding: 6px 12px;
             border-radius: 8px;
-            background-color: rgba(255, 255, 255, 0.05);
+            background-color: var(--btn-bg);
             border: 1px solid var(--border-color);
             transition: all 0.2s ease;
             cursor: pointer;
@@ -605,8 +608,8 @@ export const renderReaderHtml = (
         @media (hover: hover) {
             .btn:hover {
                 color: var(--text-primary);
-                background-color: rgba(255, 255, 255, 0.1);
-                border-color: rgba(255, 255, 255, 0.2);
+                background-color: var(--btn-hover-bg);
+                border-color: var(--btn-hover-border);
             }
         }
 
@@ -675,7 +678,7 @@ export const renderReaderHtml = (
 
         @media (hover: hover) {
             html.is-embedded .icon-btn:hover {
-                background: rgba(255, 255, 255, 0.07);
+                background: var(--btn-hover-bg);
                 border-color: transparent;
             }
         }
@@ -689,7 +692,7 @@ export const renderReaderHtml = (
             width: 1px;
             height: 18px;
             margin: 0 6px;
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--border-color);
         }
 
         html.is-embedded #original-btn {
@@ -698,8 +701,8 @@ export const renderReaderHtml = (
             padding: 0 10px;
             gap: 6px;
             margin-right: 4px;
-            background: rgba(56, 189, 248, 0.12);
-            border-color: rgba(56, 189, 248, 0.25);
+            background: var(--accent-glow);
+            border-color: var(--accent-border);
             font-size: 0.76rem;
             font-weight: 600;
         }
@@ -725,7 +728,7 @@ export const renderReaderHtml = (
 
         @media (hover: hover) {
             html.is-embedded header .summary-btn:hover {
-                background: rgba(255, 255, 255, 0.06);
+                background: var(--btn-hover-bg);
                 color: var(--text-primary);
             }
         }
@@ -761,7 +764,7 @@ export const renderReaderHtml = (
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(56, 189, 248, 0.18);
+            background: var(--accent-glow);
             color: var(--accent-color);
             font-size: 0.6rem;
             font-weight: 800;
@@ -774,18 +777,18 @@ export const renderReaderHtml = (
         }
 
         html.is-embedded .reader-container {
-            padding: 14px calc(18px + env(safe-area-inset-right, 0px)) 40px calc(18px + env(safe-area-inset-left, 0px));
+            padding: 20px calc(24px + env(safe-area-inset-right, 0px)) 48px calc(24px + env(safe-area-inset-left, 0px));
         }
 
         html.is-embedded .article-header {
-            margin-bottom: 14px;
-            padding-bottom: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
         }
 
         html.is-embedded .article-title {
-            font-size: 1.35rem;
-            line-height: 1.3;
-            margin-bottom: 8px;
+            font-size: 1.55rem;
+            line-height: 1.28;
+            margin-bottom: 10px;
         }
 
         /* The toolbar already names the source */
@@ -794,19 +797,14 @@ export const renderReaderHtml = (
         }
 
         html.is-embedded .article-meta {
-            font-size: 0.75rem;
+            font-size: 0.78rem;
             gap: 8px;
         }
 
         html.is-embedded .lead-image {
-            max-height: 240px;
-            margin-bottom: 16px;
-            border-radius: 8px;
-        }
-
-        html.is-embedded .article-body {
-            font-size: 1rem;
-            line-height: 1.65;
+            max-height: 260px;
+            margin-bottom: 20px;
+            border-radius: 10px;
         }
 
         html.is-embedded #app-splash {
@@ -820,52 +818,55 @@ export const renderReaderHtml = (
         .btn-primary {
             background-color: var(--accent-glow);
             color: var(--accent-color);
-            border-color: rgba(56, 189, 248, 0.3);
+            border-color: var(--accent-border);
             font-weight: 600;
         }
 
         @media (hover: hover) {
             .btn-primary:hover {
-                background-color: rgba(56, 189, 248, 0.25);
-                color: #7dd3fc;
-                border-color: rgba(56, 189, 248, 0.5);
+                background-color: var(--seg-active-bg);
+                color: var(--accent-hover);
+                border-color: var(--seg-active-border);
             }
         }
 
         .reader-container {
             width: 100%;
-            max-width: 740px;
+            max-width: var(--reader-max-width, 650px);
             margin: 0 auto;
-            padding: 24px calc(18px + env(safe-area-inset-right, 0px)) 60px calc(18px + env(safe-area-inset-left, 0px));
+            padding: 28px calc(22px + env(safe-area-inset-right, 0px)) 64px calc(22px + env(safe-area-inset-left, 0px));
             flex: 1;
+            transition: max-width 0.2s ease;
         }
 
         .article-header {
-            margin-bottom: 24px;
+            margin-bottom: 26px;
             padding-bottom: 20px;
             border-bottom: 1px solid var(--border-color);
         }
 
         .domain-badge {
             display: inline-block;
-            background-color: rgba(56, 189, 248, 0.12);
+            background-color: var(--accent-glow);
             color: var(--accent-color);
             font-size: 0.75rem;
             font-weight: 600;
             padding: 3px 10px;
             border-radius: 20px;
-            border: 1px solid rgba(56, 189, 248, 0.2);
+            border: 1px solid var(--accent-border);
             margin-bottom: 12px;
             text-transform: lowercase;
         }
 
         .article-title {
-            font-size: 1.65rem;
+            font-family: var(--reader-font-family);
+            font-size: 1.72rem;
             font-weight: 700;
-            line-height: 1.3;
+            line-height: 1.28;
             letter-spacing: -0.02em;
-            color: var(--text-primary);
+            color: var(--reader-text-strong);
             margin-bottom: 12px;
+            text-wrap: balance;
             view-transition-name: article-title;
         }
 
@@ -882,91 +883,126 @@ export const renderReaderHtml = (
             max-height: 380px;
             object-fit: cover;
             border-radius: 12px;
-            margin-bottom: 24px;
+            margin-bottom: 26px;
             border: 1px solid var(--border-color);
         }
 
-        /* Article Body Styling - Larger font for Reader Mode */
+        /* Article Body Styling - Effortless, low-friction reading typography */
         .article-body {
-            font-size: 1.12rem;
-            line-height: 1.75;
-            color: #e5e7eb;
+            font-family: var(--reader-font-family);
+            font-size: var(--reader-font-size, 19px);
+            line-height: var(--reader-line-height, 1.85);
+            letter-spacing: var(--reader-letter-spacing, 0.008em);
+            word-spacing: var(--reader-word-spacing, 0.03em);
+            color: var(--reader-text);
+            overflow-wrap: break-word;
+            font-kerning: normal;
         }
 
         .article-body p {
-            margin-bottom: 1.4em;
+            margin-bottom: var(--reader-paragraph-gap, 1.55em);
+            text-wrap: pretty;
+        }
+
+        .article-body strong,
+        .article-body b {
+            color: var(--reader-text-strong);
+            font-weight: 600;
         }
 
         .article-body h1,
         .article-body h2,
         .article-body h3,
         .article-body h4 {
-            color: var(--text-primary);
+            font-family: var(--reader-font-family);
+            color: var(--reader-text-strong);
             font-weight: 700;
-            margin-top: 1.6em;
-            margin-bottom: 0.6em;
-            line-height: 1.35;
+            margin-top: 1.9em;
+            margin-bottom: 0.65em;
+            line-height: 1.32;
+            letter-spacing: -0.01em;
+            text-wrap: balance;
         }
 
-        .article-body h2 { font-size: 1.35rem; }
-        .article-body h3 { font-size: 1.2rem; }
+        .article-body h2 { font-size: 1.32em; }
+        .article-body h3 { font-size: 1.15em; }
+        .article-body h4 { font-size: 1.04em; }
 
         .article-body a {
             color: var(--accent-color);
             text-decoration: underline;
-            text-underline-offset: 3px;
+            text-decoration-thickness: 1px;
+            text-underline-offset: 4px;
         }
 
         .article-body a:hover {
-            color: #7dd3fc;
+            color: var(--accent-hover);
         }
 
         .article-body ul,
         .article-body ol {
-            margin-bottom: 1.4em;
-            padding-left: 24px;
+            margin-bottom: var(--reader-paragraph-gap, 1.55em);
+            padding-left: 1.45em;
         }
 
         .article-body li {
-            margin-bottom: 0.5em;
+            margin-bottom: 0.65em;
+            padding-left: 0.2em;
+        }
+
+        .article-body li::marker {
+            color: var(--accent-color);
         }
 
         .article-body blockquote {
             border-left: 3px solid var(--accent-color);
-            background: rgba(255, 255, 255, 0.03);
-            padding: 12px 18px;
-            margin: 1.5em 0;
-            border-radius: 0 8px 8px 0;
+            background: var(--quote-bg);
+            padding: 14px 20px;
+            margin: 1.65em 0;
+            border-radius: 0 10px 10px 0;
             color: var(--text-secondary);
             font-style: italic;
+        }
+
+        .article-body blockquote p:last-child {
+            margin-bottom: 0;
         }
 
         .article-body img {
             max-width: 100%;
             height: auto;
             border-radius: 10px;
-            margin: 1.5em 0;
+            margin: 1.65em 0;
             display: block;
             border: 1px solid var(--border-color);
         }
 
         .article-body pre {
-            background-color: #1e293b;
+            background-color: var(--pre-bg);
             padding: 14px 18px;
-            border-radius: 8px;
+            border-radius: 10px;
             overflow-x: auto;
-            font-size: 0.9rem;
-            line-height: 1.5;
-            margin: 1.5em 0;
+            font-size: 0.85em;
+            line-height: 1.55;
+            letter-spacing: 0;
+            word-spacing: 0;
+            margin: 1.65em 0;
             border: 1px solid var(--border-color);
         }
 
+        .article-body pre code {
+            background: transparent;
+            padding: 0;
+        }
+
         .article-body code {
-            font-family: monospace;
-            background-color: rgba(255, 255, 255, 0.08);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background-color: var(--code-bg);
             padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 0.9em;
+            border-radius: 5px;
+            font-size: 0.86em;
+            letter-spacing: 0;
+            word-spacing: 0;
         }
 
         .original-banner {
@@ -1016,11 +1052,11 @@ export const renderReaderHtml = (
         }
 
         .summary-card {
-            margin-bottom: 24px;
-            padding: 16px 18px;
+            margin-bottom: 26px;
+            padding: 16px 20px;
             border-radius: 12px;
-            background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(56, 189, 248, 0.03));
-            border: 1px solid rgba(56, 189, 248, 0.25);
+            background: linear-gradient(180deg, var(--summary-bg-start), var(--summary-bg-end));
+            border: 1px solid var(--summary-border);
         }
 
         .summary-card-header {
@@ -1044,21 +1080,24 @@ export const renderReaderHtml = (
         }
 
         .summary-body {
-            font-size: 1rem;
-            line-height: 1.65;
-            color: #e5e7eb;
+            font-family: var(--reader-font-family);
+            font-size: calc(var(--reader-font-size, 19px) * 0.94);
+            line-height: var(--reader-line-height, 1.85);
+            letter-spacing: var(--reader-letter-spacing, 0.008em);
+            word-spacing: var(--reader-word-spacing, 0.03em);
+            color: var(--reader-text);
         }
 
         .summary-body p {
-            margin-bottom: 0.7em;
+            margin-bottom: 0.8em;
         }
 
         .summary-body ul {
-            padding-left: 20px;
+            padding-left: 1.35em;
         }
 
         .summary-body li {
-            margin-bottom: 0.4em;
+            margin-bottom: 0.5em;
         }
 
         .summary-body li:last-child,
@@ -1067,18 +1106,18 @@ export const renderReaderHtml = (
         }
 
         .summary-body strong {
-            color: var(--text-primary);
+            color: var(--reader-text-strong);
         }
 
         .summary-error {
-            color: #fca5a5;
+            color: var(--summary-error);
         }
 
         .summary-skeleton {
             height: 0.9em;
             margin: 0.55em 0;
             border-radius: 4px;
-            background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+            background: linear-gradient(90deg, var(--skeleton-a), var(--skeleton-b), var(--skeleton-a));
             background-size: 200% 100%;
             animation: summary-shimmer 1.4s ease-in-out infinite;
         }
@@ -1089,12 +1128,8 @@ export const renderReaderHtml = (
         }
 
         html.is-embedded .summary-card {
-            margin-bottom: 16px;
-            padding: 12px 14px;
-        }
-
-        html.is-embedded .summary-body {
-            font-size: 0.92rem;
+            margin-bottom: 20px;
+            padding: 14px 18px;
         }
 
         footer {
@@ -1125,6 +1160,7 @@ export const renderReaderHtml = (
         </div>
         <div class="header-title" aria-hidden="true">${escapeHtml(article.title)}</div>
         <div class="nav-actions">
+            ${renderTypographyButton()}
             <button class="btn icon-btn" type="button" id="save-btn" aria-label="Merken" aria-pressed="false" data-tip="${tip("Merken", "save")}">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
             </button>
@@ -1142,6 +1178,7 @@ export const renderReaderHtml = (
         </div>
         <div class="reading-progress"></div>
     </header>
+    ${renderTypographyPopover()}
 
     <main class="reader-container">
         <article>
@@ -1246,6 +1283,7 @@ export const renderReaderHtml = (
             // Shortcuts are handled by the feed page; arrow keys keep scrolling the article
             const FORWARDED_KEYS = ['j', 'k', 'J', 'K', ' ', 'Enter', 'o', 'O', 'm', 'M', 'f', 'F', 's', 'S', 'r', 'R', 'v', 'V', 'a', 'A', '?', 'Escape'];
             window.addEventListener('keydown', (e) => {
+                if (window.tldrReaderPrefs && window.tldrReaderPrefs.isPopoverOpen()) return;
                 if (e.metaKey || e.ctrlKey || e.altKey || !FORWARDED_KEYS.includes(e.key)) return;
                 const target = e.target;
                 const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
@@ -1376,6 +1414,7 @@ export const renderReaderHtml = (
                     }
                     // summaryHtml is escaped on the server
                     summaryBody.innerHTML = data.summaryHtml;
+                    if (window.tldrReaderPrefs) window.tldrReaderPrefs.refresh();
                     summaryMeta.textContent = '≈ ' + data.readingSeconds + ' Sek. Lesezeit';
                     if (data.model) summaryMeta.title = 'Modell: ' + data.model;
                     summaryState = 'done';
@@ -1484,6 +1523,7 @@ export const renderReaderHtml = (
                 if (articleTitle) articleTitle.style.viewTransitionName = '';
             });
         }
+        ${READER_TYPOGRAPHY_SCRIPT}
     </script>
     ${PWA_BODY_END}
 </body>

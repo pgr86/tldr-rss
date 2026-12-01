@@ -31,6 +31,12 @@ describe("Reader Mode", () => {
     expect(html).toContain("reader-keydown");
     expect(html).toContain("close-reader");
     expect(html).toContain("reader-ready");
+    expect(html).toContain('id="typo-btn"');
+    expect(html).toContain('id="typo-popover"');
+    expect(html).toContain("Lexend");
+    expect(html).toContain("Atkinson+Hyperlegible+Next");
+    expect(html).toContain("Literata");
+    expect(html).not.toContain("html.is-embedded .article-body");
     expect(html).not.toContain('id="summary-btn"');
   });
 
