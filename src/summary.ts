@@ -6,12 +6,16 @@ import { logger } from "./util";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 // Free models, tried in order: free slugs get rate limited or retired without notice.
-// Gemma is strong in German; openrouter/free picks whichever free model is available.
+// Both primary models are small-active-parameter MoEs (3.8B / 3B active) for fast replies;
+// openrouter/free picks whichever free model is available.
 export const DEFAULT_SUMMARY_MODELS = [
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3-super-120b-a12b:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
   "openrouter/free",
 ];
+
+// Fail over promptly when a free provider stalls instead of hanging the reader
+export const SUMMARY_TIMEOUT_MS = 20000;
 
 // The reader assumes 200 words per minute, so this stays below one minute
 export const SUMMARY_MAX_WORDS = 180;
@@ -102,35 +106,56 @@ const describeError = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error);
 };
 
+const postSummaryRequest = async (
+  model: string,
+  title: string,
+  text: string,
+  disableReasoning: boolean,
+) => {
+  const payload: Record<string, unknown> = {
+    model,
+    // Leaves room in case a model still thinks before answering
+    max_tokens: 2000,
+    temperature: 0.2,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: `Titel: ${title}\n\n${text.slice(0, MAX_ARTICLE_CHARS)}`,
+      },
+    ],
+  };
+  if (disableReasoning) {
+    // Thinking tokens add seconds of latency without helping short news summaries
+    payload.reasoning = { enabled: false };
+  }
+
+  return await axios.post(OPENROUTER_URL, payload, {
+    timeout: SUMMARY_TIMEOUT_MS,
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      "Content-Type": "application/json",
+      "X-Title": "TLDR RSS Reader",
+    },
+  });
+};
+
 const requestSummary = async (
   model: string,
   title: string,
   text: string,
 ): Promise<ArticleSummary> => {
-  const response = await axios.post(
-    OPENROUTER_URL,
-    {
-      model,
-      // Leaves room for reasoning models, which think before they answer
-      max_tokens: 2000,
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: `Titel: ${title}\n\n${text.slice(0, MAX_ARTICLE_CHARS)}`,
-        },
-      ],
-    },
-    {
-      timeout: 40000,
-      headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        "Content-Type": "application/json",
-        "X-Title": "TLDR RSS Reader",
-      },
-    },
-  );
+  let response;
+  try {
+    response = await postSummaryRequest(model, title, text, true);
+  } catch (error) {
+    // Models with mandatory reasoning (or without the parameter) reject reasoning.enabled=false with 400
+    if (axios.isAxiosError(error) && error.response?.status === 400) {
+      response = await postSummaryRequest(model, title, text, false);
+    } else {
+      throw error;
+    }
+  }
 
   const rawContent: unknown = response.data?.choices?.[0]?.message?.content;
   const content =

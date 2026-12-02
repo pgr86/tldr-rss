@@ -58,7 +58,7 @@ extracted (paywall notice), the button is hidden.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | – | Enables the button. Create a key at openrouter.ai/keys |
-| `OPENROUTER_MODEL` | `google/gemma-4-31b-it:free,nvidia/nemotron-3-super-120b-a12b:free,openrouter/free` | One OpenRouter model id or a comma separated list, tried in order until one answers |
+| `OPENROUTER_MODEL` | `google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free,openrouter/free` | One OpenRouter model id or a comma separated list, tried in order until one answers |
 
 The default uses only free models, so summaries cost nothing. OpenRouter limits free models
 to 20 requests per minute and 50 per day (1,000 per day once you have bought $10 of credits),
