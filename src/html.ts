@@ -2653,6 +2653,10 @@ const renderFeedPage = (
                 credentials: 'same-origin',
                 headers: { 'X-Refresh': '1' }
             }).then(res => {
+                if (res.status === 401) {
+                    location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search));
+                    throw new Error('Unauthorized');
+                }
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 return res.text();
             }).then(html => new DOMParser().parseFromString(html, 'text/html'));

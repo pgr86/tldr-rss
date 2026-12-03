@@ -6,6 +6,14 @@
   },
   "rewrites": [
     {
+      "source": "/login",
+      "destination": "/api/feed"
+    },
+    {
+      "source": "/logout",
+      "destination": "/api/feed"
+    },
+    {
       "source": "/:feed.rss",
       "destination": "/api/feed?feed=:feed&format=rss"
     },

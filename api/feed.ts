@@ -1,4 +1,12 @@
 import {
+  buildAuthCookieHeader,
+  buildClearAuthCookieHeader,
+  isPasswordValid,
+  isValidAuthCookie,
+  renderLoginHtml,
+  sanitizeNextPath,
+} from "../src/auth";
+import {
   addBookmark,
   getBookmarkedLinks,
   getBookmarks,
@@ -71,6 +79,56 @@ const parseJsonBody = (body: unknown): Record<string, unknown> => {
     : {};
 };
 
+const parseFormOrJsonBody = (req: RequestLike): Record<string, unknown> => {
+  if (typeof req.body === "object" && req.body !== null) {
+    return req.body as Record<string, unknown>;
+  }
+  if (typeof req.body !== "string") {
+    return {};
+  }
+  const contentType = (
+    getQueryParam(req.headers["content-type"]) || ""
+  ).toLowerCase();
+  if (contentType.includes("application/json")) {
+    return parseJsonBody(req.body);
+  }
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    return Object.fromEntries(new URLSearchParams(req.body));
+  }
+  const trimmed = req.body.trim();
+  if (trimmed.startsWith("{")) {
+    return parseJsonBody(trimmed);
+  }
+  return Object.fromEntries(new URLSearchParams(req.body));
+};
+
+const isSecureRequest = (req: RequestLike): boolean => {
+  const forwardedProto = getQueryParam(req.headers["x-forwarded-proto"]);
+  if (forwardedProto) {
+    return forwardedProto.split(",")[0].trim().toLowerCase() === "https";
+  }
+  const origin =
+    getQueryParam(req.headers.origin) || getQueryParam(req.headers.referer);
+  if (origin) {
+    return origin.toLowerCase().startsWith("https://");
+  }
+  return process.env.VERCEL === "1";
+};
+
+const isHtmlPageRequest = (
+  req: RequestLike,
+  pathname: string,
+  url: URL,
+): boolean => {
+  if ((req.method || "GET").toUpperCase() !== "GET") return false;
+  if (getQueryParam(req.headers["x-refresh"]) === "1") return false;
+  if (pathname === "/reader" || pathname === "/article") return true;
+  if (pathname.endsWith(".html")) return true;
+  const format =
+    getQueryParam(req.query?.format) || url.searchParams.get("format");
+  return format === "html";
+};
+
 const getBaseUrl = (req: RequestLike): string => {
   const forwardedProto = getQueryParam(req.headers["x-forwarded-proto"]);
   const forwardedHost = getQueryParam(req.headers["x-forwarded-host"]);
@@ -126,10 +184,7 @@ export default async function handler(
   if (req.method === "OPTIONS") {
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Content-Type, Authorization",
-    );
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     res.status(204).send("");
     return;
   }
@@ -148,36 +203,85 @@ export default async function handler(
     return;
   }
 
-  // 2. Authentication Check
-  const queryPassword =
-    getQueryParam(req.query?.password) || url.searchParams.get("password");
-  let isAuthenticated = queryPassword === "Test@123";
+  // 2. Login / Logout routes (persistent HttpOnly cookie auth)
+  if (pathname === "/login") {
+    res.setHeader("Cache-Control", "no-store");
+    const nextFromQuery =
+      getQueryParam(req.query?.next) ||
+      url.searchParams.get("next") ||
+      undefined;
 
-  if (!isAuthenticated) {
-    const authHeaderRaw = req.headers.authorization;
-    const authHeader = Array.isArray(authHeaderRaw)
-      ? authHeaderRaw[0]
-      : authHeaderRaw;
-    if (authHeader) {
-      const match = authHeader.match(/^Basic\s+(.*)$/i);
-      if (match) {
-        try {
-          const credentials = Buffer.from(match[1], "base64").toString("utf-8");
-          const parts = credentials.split(":");
-          const password = parts[1];
-          if (password === "Test@123") {
-            isAuthenticated = true;
-          }
-        } catch {
-          // Ignore base64 decoding errors
-        }
+    if (req.method === "POST") {
+      const body = parseFormOrJsonBody(req);
+      const submittedPassword =
+        typeof body.password === "string" ? body.password : undefined;
+      const nextPath = sanitizeNextPath(
+        typeof body.next === "string" ? body.next : nextFromQuery,
+      );
+
+      if (isPasswordValid(submittedPassword)) {
+        res.setHeader(
+          "Set-Cookie",
+          buildAuthCookieHeader(isSecureRequest(req)),
+        );
+        res.setHeader("Location", nextPath);
+        res.status(303).send("");
+        return;
       }
+
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.status(401).send(
+        renderLoginHtml({
+          next: nextPath,
+          error: "Falsches Passwort. Bitte erneut versuchen.",
+        }),
+      );
+      return;
     }
+
+    const nextPath = sanitizeNextPath(nextFromQuery);
+    if (isValidAuthCookie(req.headers.cookie)) {
+      res.setHeader("Location", nextPath);
+      res.status(302).send("");
+      return;
+    }
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.status(200).send(renderLoginHtml({ next: nextPath }));
+    return;
   }
 
+  if (pathname === "/logout" && req.method === "POST") {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader(
+      "Set-Cookie",
+      buildClearAuthCookieHeader(isSecureRequest(req)),
+    );
+    res.setHeader("Location", "/login");
+    res.status(303).send("");
+    return;
+  }
+
+  // 3. Authentication Check (persistent cookie or ?password= for RSS/API clients)
+  const queryPassword =
+    getQueryParam(req.query?.password) ||
+    url.searchParams.get("password") ||
+    undefined;
+  const isAuthenticated =
+    isValidAuthCookie(req.headers.cookie) || isPasswordValid(queryPassword);
+
   if (!isAuthenticated) {
-    res.setHeader("WWW-Authenticate", 'Basic realm="TLDR RSS Reader"');
-    res.status(401).send("Unauthorized");
+    res.setHeader("Cache-Control", "no-store");
+    if (isHtmlPageRequest(req, pathname, url)) {
+      const nextTarget = sanitizeNextPath(`${pathname}${url.search}`);
+      res.setHeader(
+        "Location",
+        `/login?next=${encodeURIComponent(nextTarget)}`,
+      );
+      res.status(302).send("");
+      return;
+    }
+    res.status(401).json({ error: "Unauthorized" });
     return;
   }
 

@@ -13,6 +13,8 @@ Because `TLDR` feed publishes only one article per day, but inside this article 
 ### Environment Variables
 
 - `MAX_DAYS` (optional): Maximum number of days in the past to fetch articles from. Defaults to 10 if not set.
+- `AUTH_PASSWORD` (recommended): Password for the login page (`/login`) and optional `?password=` query parameter (for RSS readers). Defaults to `Test@123`. Authentication is stored in a persistent `HttpOnly` cookie (`tldr_auth`, valid for 1 year).
+- `AUTH_SECRET` (optional): Signing secret for the auth cookie token. Defaults to `AUTH_PASSWORD`. Changing either invalidates existing sessions.
 
 Example:
 ```bash
